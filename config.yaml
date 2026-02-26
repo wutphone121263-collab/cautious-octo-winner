@@ -1,0 +1,30 @@
+mixed-port: 7890
+allow-lan: true
+mode: rule
+log-level: info
+ipv6: false
+
+proxies:
+  - name: KS_NNET_CHANNEL
+    type: vless
+    server: vpn.googleapis.com
+    port: 443
+    uuid: ba0e3984-ccc9-48a3-8074-b2f507f41ce8
+    network: ws
+    tls: true
+    udp: true
+    servername: khansi-175583686810.us-central1.run.app
+    ws-opts:
+      path: /@nkka404
+      headers:
+        Host: khansi-175583686810.us-central1.run.app
+
+proxy-groups:
+  - name: Proxy
+    type: select
+    proxies:
+      - KS_NNET_CHANNEL
+      - DIRECT
+
+rules:
+  - MATCH,Proxy
