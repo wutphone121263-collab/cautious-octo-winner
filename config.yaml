@@ -1,0 +1,139 @@
+# --- ระบบพื้นฐาน ---
+mixed-port: 7890
+allow-lan: true
+mode: rule
+log-level: info
+ipv6: false
+external-controller: 0.0.0.0:9090
+
+# --- ระบบ DNS ขั้นสูง (ลด Ping เพิ่มความเร็ว) ---
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  nameserver:
+    - 1.1.1.1
+    - 8.8.8.8
+    - https://dns.google
+    - https://dns.cloudflare.com
+
+# --- รายชื่อเซิร์ฟเวอร์ ---
+proxies:
+  - name: "KS_NNET_CHANNEL"
+    type: vless
+    server: vpn.googleapis.com
+    port: 443
+    uuid: ba0e3984-ccc9-48a3-8074-b2f507f41ce8
+    network: ws
+    tls: true
+    udp: true
+    servername: khansi-175583686810.us-central1.run.app
+    ws-opts:
+      path: /@nkka404
+      headers:
+        Host: khansi-175583686810.us-central1.run.app
+
+# --- แหล่งข้อมูลกฎ (Rule Providers) ดึงฐานข้อมูลใหม่ล่าสุด ---
+rule-providers:
+  reject:
+    type: http
+    behavior: domain
+    url: "https://raw.githubusercontent.com"
+    path: ./ruleset/reject.yaml
+    interval: 86400
+  icloud:
+    type: http
+    behavior: domain
+    url: "https://raw.githubusercontent.com"
+    path: ./ruleset/icloud.yaml
+    interval: 86400
+  apple:
+    type: http
+    behavior: domain
+    url: "https://raw.githubusercontent.com"
+    path: ./ruleset/apple.yaml
+    interval: 86400
+  google:
+    type: http
+    behavior: domain
+    url: "https://raw.githubusercontent.com"
+    path: ./ruleset/google.yaml
+    interval: 86400
+  proxy:
+    type: http
+    behavior: domain
+    url: "https://raw.githubusercontent.com"
+    path: ./ruleset/proxy.yaml
+    interval: 86400
+  direct:
+    type: http
+    behavior: domain
+    url: "https://raw.githubusercontent.com"
+    path: ./ruleset/direct.yaml
+    interval: 86400
+  telegramcidr:
+    type: http
+    behavior: ipcidr
+    url: "https://raw.githubusercontent.com"
+    path: ./ruleset/telegramcidr.yaml
+    interval: 86400
+
+# --- กลุ่มการเลือกใช้งาน (Proxy Groups) ---
+proxy-groups:
+  - name: "🌍 เลือกโหมดหลัก"
+    type: select
+    proxies:
+      - "🚀 เลือกใช้ VPN"
+      - "DIRECT"
+
+  - name: "🚀 เลือกใช้ VPN"
+    type: select
+    proxies:
+      - "KS_NNET_CHANNEL"
+      - "⚡ อัตโนมัติ (Ping ต่ำสุด)"
+
+  - name: "⚡ อัตโนมัติ (Ping ต่ำสุด)"
+    type: url-test
+    url: http://www.gstatic.com
+    interval: 300
+    proxies:
+      - "KS_NNET_CHANNEL"
+
+  - name: "🚫 บล็อกโฆษณา/Tracking"
+    type: select
+    proxies:
+      - REJECT
+      - DIRECT
+
+  - name: "🍎 บริการ Apple/iCloud"
+    type: select
+    proxies:
+      - DIRECT
+      - "🚀 เลือกใช้ VPN"
+
+  - name: "🎮 เกมและแอปโซเชียล"
+    type: select
+    proxies:
+      - "🚀 เลือกใช้ VPN"
+      - DIRECT
+
+# --- กฎการคัดกรองทราฟฟิก (Rules) ---
+rules:
+  # 1. บล็อกโฆษณา (Priority สูงสุด)
+  - RULE-SET,reject,🚫 บล็อกโฆษณา/Tracking
+  
+  # 2. แอปเฉพาะทาง
+  - RULE-SET,icloud,🍎 บริการ Apple/iCloud
+  - RULE-SET,apple,🍎 บริการ Apple/iCloud
+  - RULE-SET,google,DIRECT
+  - RULE-SET,telegramcidr,🚀 เลือกใช้ VPN
+  
+  # 3. แอป/เกม/เว็บต่างประเทศ (ใช้ Ruleset Proxy)
+  - RULE-SET,proxy,🎮 เกมและแอปโซเชียล
+  
+  # 4. เว็บไทยและไอพีไทย (ให้วิ่งตรงไม่ผ่าน VPN เพื่อความเร็ว)
+  - RULE-SET,direct,DIRECT
+  - GEOIP,TH,DIRECT
+  
+  # 5. อื่นๆ ทั้งหมด
+  - MATCH,🌍 เลือกโหมดหลัก
+  
